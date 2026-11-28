@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173e63"><title>RoadWorks Owner-Controlled</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:#172b3b;font-family:system-ui,Segoe UI,Arial}header{background:#173e63;color:white;padding:18px;position:sticky;top:0;z-index:3}h1{font-size:20px;margin:0}header p{margin:4px 0 0;font-size:13px;opacity:.9}main{max-width:850px;margin:auto;padding:14px}.card{background:white;border-radius:14px;padding:15px;margin-bottom:13px;box-shadow:0 2px 8px #1231}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.full{grid-column:1/-1}label{font-size:12px;font-weight:700;color:#526579;display:block;margin:0 0 5px}input,select,textarea{width:100%;padding:11px;border:1px solid #d1dce5;border-radius:10px;font:inherit}button{border:0;border-radius:10px;padding:11px 14px;font:inherit;font-weight:700;background:#173e63;color:white;cursor:pointer}button:disabled{opacity:.6;cursor:default}.secondary{background:#e7f0f7;color:#173e63}.danger{background:#ffe9e9;color:#a22}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row button{flex:1}.hide{display:none!important}.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#f1f6fa;border-radius:9px;padding:10px;text-align:center}.stat strong{font-size:20px;display:block}.stat span{font-size:11px;color:#617487}.item{border:1px solid #dfe7ee;border-radius:12px;padding:12px;margin:9px 0}.item.done{border-left:4px solid #178447}.item.pending{border-left:4px solid #bd3333}.item h3{font-size:14px;margin:6px 0}.meta{font-size:11px;color:#66788a}.statuses{display:flex;gap:6px;margin:9px 0}.statuses button{flex:1;font-size:12px;padding:8px}.selected{outline:2px solid #172b3b}.message{padding:10px;border-radius:9px;background:#eef6ff;margin:8px 0;font-size:13px}.error{background:#ffecec;color:#9b1c1c}.success{background:#e9f8ed;color:#146534}small{color:#647789}
+.tabs{display:flex;gap:8px;margin-bottom:13px}.tabs button{flex:1;background:#e7f0f7;color:#173e63}.tabs button.active{background:#173e63;color:#fff}
+.stagehead{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#173e63;color:#fff;border-radius:10px;padding:10px 12px;margin:18px 0 6px;font-weight:700;font-size:14px}
+.badge{font-size:11px;background:#e9f8ed;color:#146534;border-radius:20px;padding:3px 9px;white-space:nowrap}
+.submitrow{display:flex;align-items:center;gap:10px;margin:8px 0 4px}.submitrow button{background:#178447;flex:0 0 auto}.submitrow small{flex:1}
+.subcard{border:1px solid #dfe7ee;border-left:4px solid #178447;border-radius:12px;padding:12px;margin:9px 0}
+details summary{cursor:pointer;font-weight:700;font-size:13px}table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}td,th{border-bottom:1px solid #e3eaf0;padding:6px;text-align:left;vertical-align:top}
+.wrap{overflow-x:auto}
+</style></head><body>
+<header><h1>RoadWorks Inspection</h1><p>Owner-controlled access · Package-wise inspection</p></header>
+<main>
+<section id="login" class="card">
+<h2>Authorized Login</h2><p><small>Account access is provided by the project owner. Self-registration is disabled.</small></p>
+<div class="grid"><div class="full"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="Your authorized email"></div><div class="full"><label>Password</label><input id="password" type="password" autocomplete="current-password"></div></div>
+<div class="row"><button id="loginBtn">Sign in</button><button id="publicBtn" class="secondary" type="button">View submitted stages (public, no login)</button></div><div id="loginMsg"></div>
+</section>
+<section id="app" class="hide">
+<div class="card"><div class="row" style="align-items:center"><div style="flex:2"><strong id="who"></strong><div><small id="role"></small></div></div><button id="logout" class="secondary">Sign out</button></div></div>
+<section id="admin" class="card hide"><h2>Owner Dashboard</h2>
+<h3>Create employee account</h3><div class="grid"><div><label>Employee email</label><input id="newEmail" type="email"></div><div><label>Temporary password (min 6 chars)</label><input id="newPassword" type="password"></div><div><label>Display name</label><input id="newName"></div><div><label>Role</label><select id="newRole"><option value="EE">EE</option><option value="AEE">AEE</option><option value="AE">AE</option><option value="JE">JE</option></select></div></div><div class="row"><button id="createUser">Create account</button></div><div id="adminMsg"></div>
+<hr><h3>Employee list</h3><div id="users"></div>
+<hr><h3>Scheme / batch / year</h3><p><small>Applies to ALL works. Existing records are not deleted.</small></p><div class="grid"><div class="full"><label for="schemeAll">Scheme / batch / year</label><input id="schemeAll" value="PMGSY, Batch IV, 2025-26"></div></div><div class="row"><button id="applyScheme">Apply to all works</button></div><div id="schemeMsg"></div>
+<hr><h3>Master list</h3><p><small>Deletes ALL existing works (and their saved inspection records and submissions) and loads the 26 packages from the master list.</small></p>
+<div class="row"><button id="resetWorks" class="danger">Delete existing &amp; load master list</button></div><div id="resetMsg"></div>
+<hr><h3>Privacy cleanup (run once)</h3><p><small>Moves old draft records out of the public work documents into staff-only storage, and removes employee emails/IDs from existing submissions. Nothing is deleted from the checklist data.</small></p>
+<div class="row"><button id="migratePrivacy" class="secondary">Run privacy cleanup</button></div><div id="migrateMsg"></div>
+</section>
+<div class="tabs" id="tabs"><button id="tabInspect" class="active" type="button">Inspection</button><button id="tabSubs" type="button">Submitted stages</button></div>
+<section id="pageInspect" class="card"><h2>Works</h2><label>Choose work package</label><select id="projects"><option value="">Loading works…</option></select><div id="projectInfo"></div><div class="statgrid" style="margin-top:10px"><div class="stat"><strong id="total">0</strong><span>CHECKS</span></div><div class="stat"><strong id="done">0</strong><span>COMPLETED</span></div><div class="stat"><strong id="progress">0%</strong><span>PROGRESS</span></div></div><label style="margin-top:12px">Filter stage</label><select id="stageFilter"><option value="">All stages</option></select><div id="checklist"></div><div class="row"><button id="exportCsv" class="secondary">Export CSV</button></div></section>
+<section id="pageSubs" class="card hide"><h2>Submitted stages</h2><p><small>Every stage submitted from the Inspection page is saved here.</small></p><label>Package</label><select id="subFilter"><option value="">All packages</option></select><div id="subsList"></div><div class="row"><button id="exportSubs" class="secondary">Export submissions CSV</button></div></section>
+</section></main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBNS5NNy3vAUvWfRaOgLxuSid4HjGfltos",
+  authDomain: "roadchecklist.firebaseapp.com",
+  projectId: "roadchecklist",
+  storageBucket: "roadchecklist.firebasestorage.app",
+  messagingSenderId: "709470031962",
+  appId: "1:709470031962:web:309e15cb569fe355cc4863",
+  measurementId: "G-3M4892BC9V"
+};
+
+const PACKAGES = [
+ { pkg: "AS232038", roadName: "Daimukhia Dighaltarang Road to Dohutia Gaon (MRL02)" },
+ { pkg: "AS232122", roadName: "Lakla Gaon Road to Rabha Gaon (MRL03)" },
+ { pkg: "AS232042", roadName: "NH-38 to Bortarani Gaon (MRL04)" },
+ { pkg: "AS232118", roadName: "Ramnagar Tiniali to Chandrapur (MRL04)" },
+ { pkg: "AS232032", roadName: "NH-37 to Chota Hapjan 114 4 Nlr. (MRL05)" },
+ { pkg: "AS232039", roadName: "NH37 Hansora TE Road to Daidam TE 561 7 WL Road (MRL06)" },
+ { pkg: "AS232102", roadName: "Pengerigarh Tea Factory to Pengaree T.E. Hospital (MRL08)" },
+ { pkg: "AS232044", roadName: "Kerani LP School to No.1 Kordoiguri Gaon Road (MRL08)" },
+ { pkg: "AS232104", roadName: "Hawaipather Bissa Gaon to Toklong Basti (MRL10)" },
+ { pkg: "AS232117", roadName: "9th Mile to Phulbari Road (MRL12)" },
+ { pkg: "AS232110", roadName: "Jagun Kharsang Miao Road to Aborgaon (MRL13)" },
+ { pkg: "AS232055", roadName: "Tipuk Daisa Road to Gandhia Balijan Tipuk Daisajan Road (MRL15)" },
+ { pkg: "AS232112", roadName: "Howaipathar LP School to Tinisuti Parghath Tinial (MRL16)" },
+ { pkg: "AS232031", roadName: "NH-38 to Bogapani TE Factory (MRL17)" },
+ { pkg: "AS232111", roadName: "LekhapanI Lalpahar Road (MRL18)" },
+ { pkg: "AS232030", roadName: "NH-37 Doomdooma Bypass to Chuta Hapjan (MRL18)" },
+ { pkg: "AS232106", roadName: "Margherita Deomali Road to Namtok Natun Gaon (MRL21)" },
+ { pkg: "AS232053", roadName: "Korduiguri No.1 to Sunuram Praja Road (MRL23)" },
+ { pkg: "AS232048", roadName: "Daimukhiya Jokaichuk Road to Jokaichuk Gaon (MRL24)" },
+ { pkg: "AS232116", roadName: "Paki Kua Tiniali to Jit Tiniali Via Bunua Gaon LP School (MRL25)" },
+ { pkg: "AS232033", roadName: "Suburi Kordoiguri to Kordoiguri Talap Road (MRL25)" },
+ { pkg: "AS232107", roadName: "NH-153 to Nepali Basti (MRL26)" },
+ { pkg: "AS232046", roadName: "Daimukhiya Jokaikuch Road to Kazanga Gaon (MRL26)" },
+ { pkg: "AS232120", roadName: "Lalpahar Tiniali to LP School (MRL27)" },
+ { pkg: "AS232108", roadName: "Udoipur Kothagaon Road to Udaipur No.1 (MRL29)" },
+ { pkg: "AS232100", roadName: "Purna Kumar Pradhan House to Koiri Basti (MRL31)" }
+];
+
+const CHECKS=[{"sn": 1, "stage": "Information Boards", "type": "CIB and MIB", "checkpoint": "Informational Boards (Citizen & Main) are fixed as per PMGSY guidelines"}, {"sn": 2, "stage": "Field Lab", "type": "Quality Arrangements", "checkpoint": "Establishment of field lab"}, {"sn": 2, "stage": "Field Lab", "type": "Quality Arrangements", "checkpoint": "Availability of equipment"}, {"sn": 2, "stage": "Field Lab", "type": "Quality Arrangements", "checkpoint": "Test adequacy"}, {"sn": 3, "stage": "Preparatory Works", "type": "Setting out", "checkpoint": "BM establishment and marking of levels"}, {"sn": 3, "stage": "Preparatory Works", "type": "Setting out", "checkpoint": "Establishment of the centreline of the carriageway using reference pillars"}, {"sn": 3, "stage": "Preparatory Works", "type": "Setting out", "checkpoint": "DPR with estimate"}, {"sn": 3, "stage": "Preparatory Works", "type": "Site Clearance and Grubbing", "checkpoint": "Cleaning, grubbing, and proper disposal"}, {"sn": 4, "stage": "Earthwork (Embankment, slope, etc.)", "type": "Finished embankment and slopes", "checkpoint": "Adequacy of formation level and proper dressing"}, {"sn": 4, "stage": "Earthwork (Embankment, slope, etc.)", "type": "Finished embankment and slopes", "checkpoint": "Side slope"}, {"sn": 4, "stage": "Earthwork (Embankment, slope, etc.)", "type": "Finished embankment and slopes", "checkpoint": "Longitudinal gradient"}, {"sn": 4, "stage": "Earthwork (Embankment, slope, etc.)", "type": "Finished embankment and slopes", "checkpoint": "Stability of cut slope in rolling/hilly terrain"}, {"sn": 4, "stage": "Earthwork (Embankment, slope, etc.)", "type": "Finished embankment and slopes", "checkpoint": "Adequacy of slope protection work in rolling/hilly terrain"}, {"sn": 5, "stage": "CD Works", "type": "Pipe Culverts", "checkpoint": "Cushion over pipes"}, {"sn": 5, "stage": "CD Works", "type": "Pipe Culverts", "checkpoint": "Equipment for handling pipes"}, {"sn": 5, "stage": "CD Works", "type": "Pipe Culverts", "checkpoint": "General workmanship"}, {"sn": 5, "stage": "CD Works", "type": "Pipe Culverts", "checkpoint": "Inlet and outlet gradient of pipes"}, {"sn": 5, "stage": "CD Works", "type": "Pipe Culverts", "checkpoint": "Clear space between rows of pipes"}, {"sn": 5, "stage": "CD Works", "type": "Pipe Culverts", "checkpoint": "Roadway alignment/camber"}, {"sn": 5, "stage": "CD Works", "type": "Slab/Box Culvert and Vented Causeway", "checkpoint": "All plain and RCC components"}, {"sn": 5, "stage": "CD Works", "type": "Slab/Box Culvert and Vented Causeway", "checkpoint": "Compressive strength (IS:516)"}, {"sn": 5, "stage": "CD Works", "type": "Slab/Box Culvert and Vented Causeway", "checkpoint": "Honeycombing and finishing"}, {"sn": 5, "stage": "CD Works", "type": "Slab/Box Culvert and Vented Causeway", "checkpoint": "Workmanship"}, {"sn": 5, "stage": "CD Works", "type": "Slab/Box Culvert and Vented Causeway", "checkpoint": "Wearing coat"}, {"sn": 5, "stage": "CD Works", "type": "Slab/Box Culvert and Vented Causeway", "checkpoint": "Camber"}, {"sn": 5, "stage": "CD Works", "type": "Slab/Box Culvert and Vented Causeway", "checkpoint": "Tolerance levels"}, {"sn": 5, "stage": "CD Works", "type": "Slab/Box Culvert and Vented Causeway", "checkpoint": "Approaches: gradient, pavement surface"}, {"sn": 5, "stage": "CD Works", "type": "Slab/Box Culvert and Vented Causeway", "checkpoint": "Protection works: pitching of slopes, thickness and length of aprons, head, face and cut-off walls"}, {"sn": 5, "stage": "CD Works", "type": "CC pavement", "checkpoint": "Width and thickness of pavement"}, {"sn": 5, "stage": "CD Works", "type": "CC pavement", "checkpoint": "Surface levels"}, {"sn": 5, "stage": "CD Works", "type": "CC pavement", "checkpoint": "Regularity and texture"}, {"sn": 5, "stage": "CD Works", "type": "CC pavement", "checkpoint": "Joints (alignments, dimensions, cutting, and filling)"}, {"sn": 5, "stage": "CD Works", "type": "CC pavement", "checkpoint": "Cracking of slabs"}, {"sn": 6, "stage": "Protection Works", "type": "Brick Masonry for Structures", "checkpoint": "Verticality of Brickwork and horizontality of courses"}, {"sn": 6, "stage": "Protection Works", "type": "Brick Masonry for Structures", "checkpoint": "General workmanship"}, {"sn": 6, "stage": "Protection Works", "type": "Brick Masonry for Structures", "checkpoint": "Compressive strength (IS 3495 Part-I)"}, {"sn": 6, "stage": "Protection Works", "type": "Stone and Concrete Block Masonry for Structures", "checkpoint": "Verticality of masonry work and horizontality of course, shape and better and architectural features"}, {"sn": 6, "stage": "Protection Works", "type": "Stone and Concrete Block Masonry for Structures", "checkpoint": "General Workmanship (Color, aesthetic, elegance, pin headers, corner stones, plumbness, etc.)"}, {"sn": 6, "stage": "Protection Works", "type": "Concrete for structures", "checkpoint": "Workmanship"}, {"sn": 6, "stage": "Protection Works", "type": "Concrete for structures", "checkpoint": "Review of cube strength test results"}, {"sn": 6, "stage": "Protection Works", "type": "Steel Reinforcement (Un-tensioned)", "checkpoint": "Substitution of bar sizes"}, {"sn": 6, "stage": "Protection Works", "type": "Steel Reinforcement (Un-tensioned)", "checkpoint": "Detailing of reinforcement cage"}, {"sn": 6, "stage": "Protection Works", "type": "General", "checkpoint": "Fastening of wire crates and size of boulders in aprons and pitching"}, {"sn": 6, "stage": "Protection Works", "type": "General", "checkpoint": "Bonding of Brick/Stone masonry"}, {"sn": 6, "stage": "Protection Works", "type": "General", "checkpoint": "General workmanship of protection works"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished Subgrade", "checkpoint": "Degree of Compaction"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished Subgrade", "checkpoint": "Thickness"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished Subgrade", "checkpoint": "Surface Regularity and Transverse Profile/camber/crossfall and superelevation"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished Subgrade", "checkpoint": "Roadway and Carriageway width"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished lime/cement treated subgrade layer", "checkpoint": "Degree of Compaction"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished lime/cement treated subgrade layer", "checkpoint": "Thickness"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished lime/cement treated subgrade layer", "checkpoint": "Plasticity Index of the lime/cement treated mix from the layer"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished lime/cement treated subgrade layer", "checkpoint": "Unconfined Compressive Strength (IS:4332 Part 5) when specified, sample extracted from the compacted layer"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished lime/cement treated subgrade layer", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 7, "stage": "Subgrade (Conventional/Stabilised)", "type": "Finished lime/cement treated subgrade layer", "checkpoint": "Surface Regularity and Transverse Profile"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished GSB Layer", "checkpoint": "Degree of Compaction"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished GSB Layer", "checkpoint": "Thickness"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished GSB Layer", "checkpoint": "Surface Regularity and Transverse Profile/camber/crossfall and superelevation"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished GSB Layer", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished GSB Layer", "checkpoint": "Gradation"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished lime/cement treated subbase layer", "checkpoint": "Degree of Compaction"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished lime/cement treated subbase layer", "checkpoint": "Thickness"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished lime/cement treated subbase layer", "checkpoint": "Plasticity Index of the lime/cement treated mix from the layer"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished lime/cement treated subbase layer", "checkpoint": "Unconfined Compressive Strength (IS:4332 Part 5) when specified, sample extracted from the compacted layer"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished lime/cement treated subbase layer", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 8, "stage": "Subbase (Granular, Gravel, Lime/Cement treated, etc.)", "type": "Finished lime/cement treated subbase layer", "checkpoint": "Surface Regularity and Transverse Profile"}, {"sn": 9, "stage": "Base Course: 1st Layer", "type": "Top of Finished Base Course: 1st Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Volumetric analysis/Compaction"}, {"sn": 9, "stage": "Base Course: 1st Layer", "type": "Top of Finished Base Course: 1st Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Thickness"}, {"sn": 9, "stage": "Base Course: 1st Layer", "type": "Top of Finished Base Course: 1st Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Gradation"}, {"sn": 9, "stage": "Base Course: 1st Layer", "type": "Top of Finished Base Course: 1st Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 9, "stage": "Base Course: 1st Layer", "type": "Top of Finished Base Course: 1st Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Surface Regularity and Transverse Profile"}, {"sn": 10, "stage": "Base Course: 2nd Layer", "type": "Top of Finished Base Course: 2nd Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Volumetric analysis/Compaction"}, {"sn": 10, "stage": "Base Course: 2nd Layer", "type": "Top of Finished Base Course: 2nd Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Thickness"}, {"sn": 10, "stage": "Base Course: 2nd Layer", "type": "Top of Finished Base Course: 2nd Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Gradation"}, {"sn": 10, "stage": "Base Course: 2nd Layer", "type": "Top of Finished Base Course: 2nd Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Surface Regularity and Transverse Profile"}, {"sn": 11, "stage": "Base Course: 3rd Layer", "type": "Top of Finished Base Course: 3rd Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Volumetric analysis/Compaction"}, {"sn": 11, "stage": "Base Course: 3rd Layer", "type": "Top of Finished Base Course: 3rd Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Thickness"}, {"sn": 11, "stage": "Base Course: 3rd Layer", "type": "Top of Finished Base Course: 3rd Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Gradation"}, {"sn": 11, "stage": "Base Course: 3rd Layer", "type": "Top of Finished Base Course: 3rd Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 11, "stage": "Base Course: 3rd Layer", "type": "Top of Finished Base Course: 3rd Layer (WBM G-II / WBM G-III / WMM)", "checkpoint": "Surface Regularity and Transverse Profile"}, {"sn": 12, "stage": "Stabilised Base (FDR/CTB/Lime treated, etc.)", "type": "FDR/CTB/Lime treated", "checkpoint": "Unconfined Compressive Strength"}, {"sn": 12, "stage": "Stabilised Base (FDR/CTB/Lime treated, etc.)", "type": "FDR/CTB/Lime treated", "checkpoint": "Gradation (Ongoing work)"}, {"sn": 12, "stage": "Stabilised Base (FDR/CTB/Lime treated, etc.)", "type": "FDR/CTB/Lime treated", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 12, "stage": "Stabilised Base (FDR/CTB/Lime treated, etc.)", "type": "FDR/CTB/Lime treated", "checkpoint": "Thickness"}, {"sn": 13, "stage": "Prime/Tack Coat", "type": "Prime/Tack Coat", "checkpoint": "Visual observation"}, {"sn": 14, "stage": "Crack Relief Layer + 2nd Tack Coat", "type": "Aggregate + modified bitumen / Geosynthetic + Tack coat / WBM-WMM layer", "checkpoint": "Properties test certificate and visual observation"}, {"sn": 14, "stage": "Crack Relief Layer + 2nd Tack Coat", "type": "Aggregate + modified bitumen / Geosynthetic + Tack coat / WBM-WMM layer", "checkpoint": "Assessment of the test certificates and visual observation"}, {"sn": 14, "stage": "Crack Relief Layer + 2nd Tack Coat", "type": "Aggregate + modified bitumen / Geosynthetic + Tack coat / WBM-WMM layer", "checkpoint": "Volumetric analysis/Compaction"}, {"sn": 14, "stage": "Crack Relief Layer + 2nd Tack Coat", "type": "Aggregate + modified bitumen / Geosynthetic + Tack coat / WBM-WMM layer", "checkpoint": "Thickness"}, {"sn": 14, "stage": "Crack Relief Layer + 2nd Tack Coat", "type": "Aggregate + modified bitumen / Geosynthetic + Tack coat / WBM-WMM layer", "checkpoint": "Gradation"}, {"sn": 14, "stage": "Crack Relief Layer + 2nd Tack Coat", "type": "Aggregate + modified bitumen / Geosynthetic + Tack coat / WBM-WMM layer", "checkpoint": "Surface Regularity and Transverse Profile"}, {"sn": 15, "stage": "Bituminous Base (BM/DBM) Layer", "type": "Finished Bituminous Base (BM/DBM) Layer", "checkpoint": "Density of the compacted layer"}, {"sn": 15, "stage": "Bituminous Base (BM/DBM) Layer", "type": "Finished Bituminous Base (BM/DBM) Layer", "checkpoint": "Binder Content"}, {"sn": 15, "stage": "Bituminous Base (BM/DBM) Layer", "type": "Finished Bituminous Base (BM/DBM) Layer", "checkpoint": "Thickness"}, {"sn": 15, "stage": "Bituminous Base (BM/DBM) Layer", "type": "Finished Bituminous Base (BM/DBM) Layer", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 15, "stage": "Bituminous Base (BM/DBM) Layer", "type": "Finished Bituminous Base (BM/DBM) Layer", "checkpoint": "Surface Regularity and Transverse Profile"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "OGPC", "checkpoint": "Visual inspection of the finished surface"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "OGPC", "checkpoint": "Binder Content"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "OGPC", "checkpoint": "Thickness"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "OGPC", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "OGPC", "checkpoint": "Superelevation and extra-widening"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Seal Coat Type-A", "checkpoint": "Surface Regularity and Transverse profile"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Seal Coat Type-B", "checkpoint": "Visual inspection of the finished surface"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Mix Seal Surface", "checkpoint": "Visual inspection of the finished surface"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Mix Seal Surface", "checkpoint": "Binder Content"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Mix Seal Surface", "checkpoint": "Thickness"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Mix Seal Surface", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Mix Seal Surface", "checkpoint": "Superelevation and extra-widening"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "SDBC/BC", "checkpoint": "Density of the compacted layer"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "SDBC/BC", "checkpoint": "Binder Content"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "SDBC/BC", "checkpoint": "Thickness"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "SDBC/BC", "checkpoint": "Surface Regularity and Transverse Profile"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "SDBC/BC", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "SDBC/BC", "checkpoint": "Superelevation and extra-widening"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Surface Dressing", "checkpoint": "Surface Regularity and Transverse profile"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Surface Dressing", "checkpoint": "Binder Content"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Surface Dressing", "checkpoint": "Thickness"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Surface Dressing", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Surface Dressing", "checkpoint": "Superelevation and extra-widening"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Concrete mix design"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Thickness and width of pavement"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Surface levels, regularity, and texture"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Transverse joints"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Joints alignment, dimensions, cutting, and filling of joints"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Cracking of slabs"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Paving near culverts and bridge"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Performance of 30m trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Plain CC Pavement", "checkpoint": "Superelevation and extra-widening"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Concrete mix design"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Thickness and width of pavement"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Surface levels and regularity"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Strength"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Cumulative length of cracks"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Core density of RCC and homogeneity"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Performance of 30m trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "RCCP", "checkpoint": "Superelevation and extra-widening"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "Concrete mix design"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "Trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "Dimension and Paving pattern (Stretcher is recommended in MoRD book)"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "Tolerance for lines, levels and grades"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "Performance of 30m trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "Water absorption"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "Compressive strength"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "General workmanship"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "ICBP/RCBP", "checkpoint": "Superelevation and extra-widening"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Concrete mix design"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Thickness and width of panels"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Surface levels, regularity, and texture"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Transverse Joints"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Joints alignment, dimensions, cutting, and filling of joints"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Cracking of slabs"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Compressive strength"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "General workmanship"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Performance of 30m trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Paneled concrete pavement", "checkpoint": "Superelevation and extra-widening"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Cell filled concrete", "checkpoint": "Concrete mix design"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Cell filled concrete", "checkpoint": "Thickness and content of plastic sheets"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Cell filled concrete", "checkpoint": "Trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Cell filled concrete", "checkpoint": "Thickness and width of pavement and position of paving edges"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Cell filled concrete", "checkpoint": "Surface levels, regularity, and texture"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Cell filled concrete", "checkpoint": "Performance of 30m trial length"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Cell filled concrete", "checkpoint": "Roadway, Carriageway width and Camber"}, {"sn": 16, "stage": "Surface Course (OGPC/MSS/BC/SDBC/SD/CC Pavement)", "type": "Cell filled concrete", "checkpoint": "Superelevation and extra-widening"}, {"sn": 17, "stage": "Shoulder", "type": "Earthen", "checkpoint": "Degree of Compaction"}, {"sn": 17, "stage": "Shoulder", "type": "Earthen", "checkpoint": "Surface Regularity and Transverse Profile/camber/crossfall and superelevation"}, {"sn": 17, "stage": "Shoulder", "type": "GSB", "checkpoint": "Degree of Compaction"}, {"sn": 17, "stage": "Shoulder", "type": "GSB", "checkpoint": "Thickness"}, {"sn": 17, "stage": "Shoulder", "type": "GSB", "checkpoint": "Surface Regularity and Transverse Profile/camber/crossfall and superelevation"}, {"sn": 17, "stage": "Shoulder", "type": "GSB", "checkpoint": "Gradation"}, {"sn": 18, "stage": "Longitudinal Drain", "type": "Earthen", "checkpoint": "Cross-section and gradients of drains"}, {"sn": 18, "stage": "Longitudinal Drain", "type": "Earthen", "checkpoint": "General quality and workmanship"}, {"sn": 18, "stage": "Longitudinal Drain", "type": "Earthen", "checkpoint": "Integration with outfall"}, {"sn": 18, "stage": "Longitudinal Drain", "type": "Pucca", "checkpoint": "Cross-section, shape and gradients of drains"}, {"sn": 18, "stage": "Longitudinal Drain", "type": "Pucca", "checkpoint": "General quality, Surface texture and workmanship"}, {"sn": 18, "stage": "Longitudinal Drain", "type": "Pucca", "checkpoint": "Integration with outfall"}, {"sn": 19, "stage": "Road Furniture and Marking", "type": "Road Furniture and Marking", "checkpoint": "Logo Board"}, {"sn": 19, "stage": "Road Furniture and Marking", "type": "Road Furniture and Marking", "checkpoint": "200m / 1 km / Guard stones"}, {"sn": 19, "stage": "Road Furniture and Marking", "type": "Road Furniture and Marking", "checkpoint": "Mandatory and cautionary sign boards"}];
+
+const appFirebase = initializeApp(firebaseConfig);
+const auth = getAuth(appFirebase);
+const db = getFirestore(appFirebase);
+const functions = getFunctions(appFirebase);
+const $ = id => document.getElementById(id);
+
+let profile = null, activeProject = null, projectList = [], currentRecords = {}, publicView = false, currentSubs = {};
+
+const stages = [...new Set(CHECKS.map(c => `${c.sn}. ${c.stage}`))];
+stages.forEach(s => {
+  const o = document.createElement("option");
+  o.value = s;
+  o.textContent = s;
+  $("stageFilter").append(o);
+});
+
+/* ---------- Pages ---------- */
+function showPage(name) {
+  const subs = name === "subs";
+  $("pageInspect").classList.toggle("hide", subs);
+  $("pageSubs").classList.toggle("hide", !subs);
+  $("tabInspect").classList.toggle("active", !subs);
+  $("tabSubs").classList.toggle("active", subs);
+  if (subs) loadSubmissions();
+}
+$("tabInspect").onclick = () => showPage("inspect");
+$("tabSubs").onclick = () => showPage("subs");
+
+/* ---------- Auth ---------- */
+$("loginBtn").onclick = async () => {
+  try {
+    await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+    $("loginMsg").textContent = "";
+  } catch (e) {
+    $("loginMsg").innerHTML = `<div class="message error">${esc(e.message)}</div>`;
+  }
+};
+
+$("publicBtn").onclick = async () => {
+  publicView = true;
+  profile = null;
+  $("login").classList.add("hide");
+  $("app").classList.remove("hide");
+  $("admin").classList.add("hide");
+  $("who").textContent = "Public road tracking";
+  $("role").textContent = "READ ONLY · Submitted stages";
+  $("logout").textContent = "Back to sign in";
+  // Public sees ONLY the submitted stages page: no tabs, no inspection page
+  $("tabs").classList.add("hide");
+  $("pageInspect").classList.add("hide");
+  $("pageSubs").classList.remove("hide");
+  await loadSubmissions();
+};
+
+$("logout").onclick = () => {
+  if (publicView) {
+    publicView = false;
+    activeProject = null;
+    projectList = [];
+    currentRecords = {};
+    allSubs = [];
+    $("tabs").classList.remove("hide");
+    showPage("inspect");
+    $("login").classList.remove("hide");
+    $("app").classList.add("hide");
+  } else {
+    signOut(auth);
+  }
+};
+
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    profile = null;
+    activeProject = null;
+    projectList = [];
+    currentRecords = {};
+    if (!publicView) {
+      $("login").classList.remove("hide");
+      $("app").classList.add("hide");
+    }
+    return;
+  }
+  publicView = false;
+  $("tabs").classList.remove("hide");
+  $("logout").textContent = "Sign out";
+  $("login").classList.add("hide");
+  $("app").classList.remove("hide");
+  showPage("inspect");
+  try {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    if (!snap.exists()) throw Error("User profile not found. Ask owner to provision your account.");
+    profile = snap.data();
+    if (profile.disabled) throw Error("Your account is disabled. Contact the project owner.");
+    $("who").textContent = profile.displayName || user.email;
+    $("role").textContent = profile.role === "owner" ? "OWNER / ADMIN" : (profile.role || "unknown").toUpperCase();
+    $("admin").classList.toggle("hide", profile.role !== "owner");
+    await loadProjects();
+    if (profile.role === "owner") await loadUsers();
+  } catch (e) {
+    $("projectInfo").innerHTML = `<div class="message error">${esc(e.message)}</div>`;
+  }
+});
+
+/* ---------- Projects ---------- */
+async function loadProjects() {
+  const sel = $("projects");
+  sel.innerHTML = '<option value="">Loading works…</option>';
+  const snap = await getDocs(collection(db, "projects"));
+  const byId = new Map();
+  snap.docs.forEach(d => byId.set(d.id, { id: d.id, ...d.data() }));
+  projectList = [...byId.values()].sort((a, b) => String(a.packageNumber || "").localeCompare(String(b.packageNumber || "")));
+  sel.innerHTML = '<option value="">Select work/package</option>';
+  projectList.forEach(p => {
+    const o = document.createElement("option");
+    o.value = p.id;
+    o.textContent = `${p.packageNumber || ""} — ${p.workName || "Unnamed road"}`;
+    sel.append(o);
+  });
+  activeProject = null;
+  currentRecords = {};
+  currentSubs = {};
+  await renderChecks();
+}
+
+$("projects").onchange = async () => {
+  activeProject = projectList.find(p => p.id === $("projects").value) || null;
+  await renderChecks();
+};
+
+$("stageFilter").onchange = renderChecks;
+
+/* Draft inspection records live in a STAFF-ONLY subcollection (projects/{id}/drafts/current).
+   The public project document never contains them. */
+const legacyCleared = new Set();
+async function loadRecords(pid) {
+  const d = await getDoc(doc(db, "projects", pid, "drafts", "current"));
+  if (d.exists()) return { ...(d.data().records || {}) };
+  const p = await getDoc(doc(db, "projects", pid)); // old location (before privacy fix)
+  return { ...(p.data()?.records || {}) };
+}
+async function persistRecords() {
+  if (!activeProject || publicView) return;
+  const id = activeProject.id;
+  await setDoc(doc(db, "projects", id, "drafts", "current"), {
+    records: currentRecords,
+    updatedAt: serverTimestamp()
+  });
+  if (!legacyCleared.has(id)) { // remove the old public copy once
+    legacyCleared.add(id);
+    try { await updateDoc(doc(db, "projects", id), { records: deleteField() }); } catch (e) {}
+  }
+}
+function pubName(s) {
+  const n = String(s.submittedByName || "");
+  return n.includes("@") ? String(s.submittedByRole || "Staff").toUpperCase() : n;
+}
+
+function applyItemVisualState(el, status) {
+  el.classList.remove("done", "pending");
+  if (status === "✓") el.classList.add("done");
+  else if (status === "✗") el.classList.add("pending");
+  el.querySelectorAll("[data-v]").forEach(btn => {
+    btn.classList.toggle("selected", btn.dataset.v === status);
+  });
+  const done = Object.values(currentRecords).filter(r => r && r.status === "✓").length;
+  stats(CHECKS.length, done);
+}
+
+function fmtTime(t) {
+  const d = t && t.toDate ? t.toDate() : (t instanceof Date ? t : null);
+  return d ? d.toLocaleString() : "";
+}
+
+async function renderChecks() {
+  const cont = $("checklist");
+  cont.innerHTML = "";
+  if (!activeProject) {
+    $("projectInfo").innerHTML = "";
+    stats(0, 0);
+    return;
+  }
+  $("projectInfo").innerHTML = `<div class="grid" style="margin-top:10px"><div><label for="selectedPackage">Package number</label><input id="selectedPackage" value="${escAttr(activeProject.packageNumber || "")}" readonly></div><div><label for="selectedRoad">Road name</label><input id="selectedRoad" value="${escAttr(activeProject.workName || "")}" readonly></div><div><label for="selectedDistrict">District</label><input id="selectedDistrict" value="Tinsukia" readonly></div><div><label for="selectedScheme">Scheme / batch / year</label><input id="selectedScheme" value="${escAttr(activeProject.scheme || "")}" readonly></div></div>`;
+  try {
+    currentRecords = await loadRecords(activeProject.id);
+  } catch (e) {
+    cont.innerHTML = `<div class="message error">${esc(e.message)}</div>`;
+    stats(0, 0);
+    return;
+  }
+  currentSubs = {};
+  try {
+    const ss = await getDocs(collection(db, "projects", activeProject.id, "submissions"));
+    ss.forEach(d => { currentSubs[d.id] = d.data(); });
+  } catch (e) { /* submissions unreadable: show checklist anyway */ }
+
+  const filterVal = $("stageFilter").value;
+  const groups = new Map();
+  CHECKS.forEach((c, i) => {
+    if (filterVal && `${c.sn}. ${c.stage}` !== filterVal) return;
+    if (!groups.has(c.sn)) groups.set(c.sn, { stage: c.stage, items: [] });
+    groups.get(c.sn).items.push({ c, i });
+  });
+
+  groups.forEach((g, sn) => {
+    const head = document.createElement("div");
+    head.className = "stagehead";
+    head.innerHTML = `<span>${esc(sn + ". " + g.stage)}</span><span class="badge hide"></span>`;
+    cont.append(head);
+    const badge = head.querySelector(".badge");
+
+    g.items.forEach(({ c, i }) => {
+      const key = String(i);
+      const r = currentRecords[key] || {};
+      const el = document.createElement("div");
+      el.className = "item " + (r.status === "✓" ? "done" : r.status === "✗" ? "pending" : "");
+      el.innerHTML = `<div class="meta">${esc(c.sn + ". " + c.stage)} · ${esc(c.type)}</div><h3>${esc(c.checkpoint)}</h3><div class="statuses">${["✓", "✗", "NA"].map(v => `<button type="button" data-v="${v}" class="${r.status === v ? "selected" : ""}">${v}</button>`).join("")}</div><div class="grid"><div><label>Date</label><input type="date" class="date" value="${escAttr(r.date || activeProject.inspectionDate || "")}"></div><div><label>Remarks</label><input class="remark" placeholder="Optional remarks" value="${escAttr(r.remark || "")}"></div></div>`;
+
+      if (publicView) {
+        el.querySelectorAll("button").forEach(button => { button.disabled = true; });
+        el.querySelectorAll("input").forEach(input => { input.readOnly = true; });
+      }
+
+      el.querySelectorAll("[data-v]").forEach(b => {
+        b.onclick = async () => {
+          const nextVal = currentRecords[key]?.status === b.dataset.v ? "" : b.dataset.v;
+          currentRecords[key] = { ...(currentRecords[key] || {}), status: nextVal };
+          applyItemVisualState(el, nextVal);
+          await persistRecords();
+        };
+      });
+      el.querySelector(".date").onchange = async e => {
+        currentRecords[key] = { ...(currentRecords[key] || {}), date: e.target.value };
+        await persistRecords();
+      };
+      el.querySelector(".remark").onchange = async e => {
+        currentRecords[key] = { ...(currentRecords[key] || {}), remark: e.target.value };
+        await persistRecords();
+      };
+      cont.append(el);
+    });
+
+    // Submit row for this stage
+    const row = document.createElement("div");
+    row.className = "submitrow";
+    row.innerHTML = `<button type="button" class="submitStage">Submit stage ${sn}</button><small></small>`;
+    const btn = row.querySelector("button");
+    const note = row.querySelector("small");
+    const refresh = () => {
+      const s = currentSubs[String(sn)];
+      if (s) {
+        badge.textContent = "Submitted ✓";
+        badge.classList.remove("hide");
+        btn.textContent = `Resubmit stage ${sn}`;
+        note.textContent = `Last submitted by ${pubName(s)} ${fmtTime(s.submittedAt) ? "on " + fmtTime(s.submittedAt) : ""}`;
+      } else {
+        badge.classList.add("hide");
+        btn.textContent = `Submit stage ${sn}`;
+        note.textContent = "Not submitted yet";
+      }
+    };
+    refresh();
+    if (publicView) {
+      btn.classList.add("hide");
+    }
+    btn.onclick = async () => {
+      if (publicView || !activeProject) return;
+      const items = CHECKS.map((c, i) => ({ c, i })).filter(x => x.c.sn === sn).map(({ c, i }) => {
+        const r = currentRecords[String(i)] || {};
+        return { idx: i, type: c.type, checkpoint: c.checkpoint, status: r.status || "", date: r.date || "", remark: r.remark || "" };
+      });
+      const unmarked = items.filter(x => !x.status).length;
+      if (unmarked && !confirm(`${unmarked} of ${items.length} checkpoints in this stage are not marked. Submit anyway?`)) return;
+      btn.disabled = true;
+      note.textContent = "Submitting…";
+      try {
+        await persistRecords();
+        const user = auth.currentUser;
+        const payload = {
+          sn,
+          stage: g.stage,
+          packageNumber: activeProject.packageNumber || "",
+          workName: activeProject.workName || "",
+          items,
+          total: items.length,
+          done: items.filter(x => x.status === "✓").length,
+          notOk: items.filter(x => x.status === "✗").length,
+          na: items.filter(x => x.status === "NA").length,
+          submittedByName: profile?.displayName || String(profile?.role || "staff").toUpperCase(),
+          submittedByRole: profile?.role || "",
+          submittedAt: serverTimestamp()
+        };
+        await setDoc(doc(db, "projects", activeProject.id, "submissions", String(sn)), payload);
+        currentSubs[String(sn)] = { ...payload, submittedAt: new Date() };
+        refresh();
+      } catch (e) {
+        note.textContent = "Submit failed: " + e.message;
+      }
+      btn.disabled = false;
+    };
+    cont.append(row);
+  });
+
+  const done = Object.values(currentRecords).filter(r => r && r.status === "✓").length;
+  stats(CHECKS.length, done);
+}
+
+function stats(t, d) {
+  $("total").textContent = t;
+  $("done").textContent = d;
+  $("progress").textContent = t ? Math.round(d / t * 100) + "%" : "0%";
+}
+
+/* ---------- Submitted stages page ---------- */
+let allSubs = [];
+async function loadSubmissions() {
+  const list = $("subsList");
+  list.innerHTML = '<div class="message">Loading submissions…</div>';
+  allSubs = [];
+  try {
+    if (!projectList.length) {
+      const snap = await getDocs(collection(db, "projects"));
+      projectList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }
+    await Promise.all(projectList.map(async p => {
+      const ss = await getDocs(collection(db, "projects", p.id, "submissions"));
+      ss.forEach(d => allSubs.push({ projectId: p.id, ...d.data() }));
+    }));
+  } catch (e) {
+    list.innerHTML = `<div class="message error">${esc(e.message)}</div>`;
+    return;
+  }
+  const sf = $("subFilter");
+  const keep = sf.value;
+  sf.innerHTML = '<option value="">All packages</option>';
+  [...projectList].sort((a, b) => String(a.packageNumber).localeCompare(String(b.packageNumber))).forEach(p => {
+    const o = document.createElement("option");
+    o.value = p.id;
+    o.textContent = `${p.packageNumber || ""} — ${p.workName || ""}`;
+    sf.append(o);
+  });
+  sf.value = keep;
+  renderSubs();
+}
+
+function renderSubs() {
+  const list = $("subsList");
+  const f = $("subFilter").value;
+  const rows = allSubs.filter(s => !f || s.projectId === f)
+    .sort((a, b) => String(a.packageNumber).localeCompare(String(b.packageNumber)) || a.sn - b.sn);
+  if (!rows.length) {
+    list.innerHTML = '<div class="message">No stages submitted yet.</div>';
+    return;
+  }
+  list.innerHTML = rows.map(s => `<div class="subcard">
+    <div class="meta">${esc(s.packageNumber)} · ${esc(s.workName)}</div>
+    <h3 style="margin:4px 0">${esc(s.sn + ". " + s.stage)}</h3>
+    <div class="meta">✓ ${s.done} · ✗ ${s.notOk} · NA ${s.na} · of ${s.total} &nbsp;|&nbsp; by ${esc(pubName(s))} ${s.submittedByRole ? "(" + esc(String(s.submittedByRole).toUpperCase()) + ")" : ""} &nbsp;|&nbsp; ${esc(fmtTime(s.submittedAt))}</div>
+    <details><summary>View checkpoints</summary><div class="wrap"><table><tr><th>Type</th><th>Checkpoint</th><th>Status</th><th>Date</th><th>Remarks</th></tr>
+    ${(s.items || []).map(x => `<tr><td>${esc(x.type)}</td><td>${esc(x.checkpoint)}</td><td>${esc(x.status || "—")}</td><td>${esc(x.date)}</td><td>${esc(x.remark)}</td></tr>`).join("")}
+    </table></div></details>
+    ${profile?.role === "owner" ? `<div class="row" style="margin-top:8px"><button type="button" class="danger delSub" data-p="${escAttr(s.projectId)}" data-sn="${escAttr(String(s.sn))}">Delete this submission</button></div>` : ""}</div>`).join("");
+  list.querySelectorAll(".delSub").forEach(b => {
+    b.onclick = async () => {
+      if (profile?.role !== "owner") return;
+      if (!confirm("Delete this submitted stage permanently? The employee will be able to submit it again.")) return;
+      b.disabled = true;
+      try {
+        await deleteDoc(doc(db, "projects", b.dataset.p, "submissions", b.dataset.sn));
+        allSubs = allSubs.filter(x => !(x.projectId === b.dataset.p && String(x.sn) === b.dataset.sn));
+        renderSubs();
+      } catch (e) {
+        b.disabled = false;
+        alert("Delete failed: " + e.message);
+      }
+    };
+  });
+}
+$("subFilter").onchange = renderSubs;
+
+$("exportSubs").onclick = () => {
+  const f = $("subFilter").value;
+  const rows = [["Package", "Road Name", "Stage SN", "Stage", "Type", "Checkpoint", "Status", "Date", "Remarks", "Submitted By", "Submitted At"]];
+  allSubs.filter(s => !f || s.projectId === f).forEach(s => {
+    (s.items || []).forEach(x => rows.push([s.packageNumber, s.workName, s.sn, s.stage, x.type, x.checkpoint, x.status, x.date, x.remark, pubName(s), fmtTime(s.submittedAt)]));
+  });
+  downloadCsv(rows, "submitted_stages.csv");
+};
+
+/* ---------- Owner tools ---------- */
+$("createUser").onclick = async () => {
+  try {
+    const call = httpsCallable(functions, "ownerCreateUser");
+    const res = await call({
+      email: $("newEmail").value.trim(),
+      password: $("newPassword").value,
+      displayName: $("newName").value.trim(),
+      role: $("newRole").value
+    });
+    $("newEmail").value = "";
+    $("newPassword").value = "";
+    $("newName").value = "";
+    $("adminMsg").innerHTML = `<div class="message success">Account created: ${esc(res.data.email)}. Give credentials securely.</div>`;
+    await loadUsers();
+  } catch (e) {
+    $("adminMsg").innerHTML = `<div class="message error">${esc(e.message)}</div>`;
+  }
+};
+
+async function loadUsers() {
+  const snap = await getDocs(collection(db, "users"));
+  const out = $("users");
+  out.innerHTML = "";
+  snap.forEach(d => {
+    const u = d.data();
+    if (u.role === "owner") return;
+    const el = document.createElement("div");
+    el.className = "item";
+    el.innerHTML = `<b>${esc(u.email || d.id)}</b><div class="meta">${esc(u.role || "Unknown role")} · ${u.disabled ? "DISABLED" : "ACTIVE"}</div><button type="button" class="secondary" data-id="${escAttr(d.id)}">${u.disabled ? "Enable" : "Disable"}</button>`;
+    el.querySelector("button").onclick = async () => {
+      try {
+        await httpsCallable(functions, "ownerSetUserDisabled")({ uid: d.id, disabled: !u.disabled });
+        await loadUsers();
+      } catch (e) {
+        $("adminMsg").innerHTML = `<div class="message error">${esc(e.message)}</div>`;
+      }
+    };
+    out.append(el);
+  });
+}
+
+$("applyScheme").onclick = async () => {
+  if (profile?.role !== "owner") return;
+  const val = $("schemeAll").value.trim();
+  const msg = $("schemeMsg");
+  const btn = $("applyScheme");
+  btn.disabled = true;
+  try {
+    const snap = await getDocs(collection(db, "projects"));
+    let n = 0;
+    for (const d of snap.docs) {
+      msg.innerHTML = `<div class="message">Updating ${++n} / ${snap.size}…</div>`;
+      await setDoc(d.ref, { scheme: val, updatedAt: serverTimestamp() }, { merge: true });
+    }
+    msg.innerHTML = `<div class="message success">Scheme set on ${snap.size} works.</div>`;
+    await loadProjects();
+    if (activeProject) {
+      activeProject = projectList.find(p => p.id === activeProject.id) || null;
+      await renderChecks();
+    }
+  } catch (e) {
+    msg.innerHTML = `<div class="message error">${esc(e.message)}</div>`;
+  }
+  btn.disabled = false;
+};
+
+$("resetWorks").onclick = async () => {
+  if (profile?.role !== "owner") return;
+  if (!confirm(`This will DELETE all existing works, their inspection records and submissions, and load ${PACKAGES.length} packages from the master list. Continue?`)) return;
+  const msg = $("resetMsg");
+  const btn = $("resetWorks");
+  btn.disabled = true;
+  try {
+    msg.innerHTML = '<div class="message">Deleting existing works…</div>';
+    const snap = await getDocs(collection(db, "projects"));
+    for (const d of snap.docs) {
+      const subs = await getDocs(collection(db, "projects", d.id, "submissions"));
+      for (const s of subs.docs) await deleteDoc(s.ref);
+      const drs = await getDocs(collection(db, "projects", d.id, "drafts"));
+      for (const x of drs.docs) await deleteDoc(x.ref);
+      await deleteDoc(d.ref);
+    }
+    let n = 0;
+    for (const p of PACKAGES) {
+      msg.innerHTML = `<div class="message">Adding ${++n} / ${PACKAGES.length}…</div>`;
+      const id = p.pkg.replace(/[^\w-]/g, "_");
+      await setDoc(doc(db, "projects", id), {
+        workName: p.roadName,
+        packageNumber: p.pkg,
+        scheme: ($("schemeAll").value || "").trim(),
+        district: "Tinsukia",
+        inspectionDate: "",
+        remarks: "",
+        updatedAt: serverTimestamp()
+      });
+    }
+    msg.innerHTML = `<div class="message success">Done. ${PACKAGES.length} works loaded.</div>`;
+    await loadProjects();
+  } catch (e) {
+    msg.innerHTML = `<div class="message error">${esc(e.message)}</div>`;
+  }
+  btn.disabled = false;
+};
+
+$("migratePrivacy").onclick = async () => {
+  if (profile?.role !== "owner") return;
+  const msg = $("migrateMsg"), btn = $("migratePrivacy");
+  btn.disabled = true;
+  try {
+    const snap = await getDocs(collection(db, "projects"));
+    let n = 0, moved = 0, cleaned = 0;
+    for (const d of snap.docs) {
+      msg.innerHTML = `<div class="message">Processing ${++n} / ${snap.size}…</div>`;
+      const legacy = d.data().records;
+      if (legacy !== undefined) {
+        const dr = await getDoc(doc(db, "projects", d.id, "drafts", "current"));
+        if (!dr.exists() && Object.keys(legacy || {}).length) {
+          await setDoc(doc(db, "projects", d.id, "drafts", "current"), { records: legacy, updatedAt: serverTimestamp() });
+          moved++;
+        }
+        await updateDoc(d.ref, { records: deleteField() });
+      }
+      const subs = await getDocs(collection(db, "projects", d.id, "submissions"));
+      for (const sd of subs.docs) {
+        const x = sd.data(), upd = {};
+        if ("submittedByEmail" in x) upd.submittedByEmail = deleteField();
+        if ("submittedBy" in x) upd.submittedBy = deleteField();
+        if (String(x.submittedByName || "").includes("@")) upd.submittedByName = String(x.submittedByRole || "Staff").toUpperCase();
+        if (Object.keys(upd).length) { await updateDoc(sd.ref, upd); cleaned++; }
+      }
+    }
+    msg.innerHTML = `<div class="message success">Done. ${moved} draft sets moved, ${cleaned} submissions cleaned.</div>`;
+  } catch (e) {
+    msg.innerHTML = `<div class="message error">${esc(e.message)}</div>`;
+  }
+  btn.disabled = false;
+};
+
+function downloadCsv(rows, name) {
+  const csv = rows.map(r => r.map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = name;
+  a.click();
+}
+
+$("exportCsv").onclick = async () => {
+  if (!activeProject) {
+    $("projectInfo").insertAdjacentHTML("beforeend", '<div class="message error">Select a work package first before exporting CSV.</div>');
+    return;
+  }
+  const records = currentRecords || {};
+  const rows = [
+    ["Road Name", activeProject.workName],
+    ["Package", activeProject.packageNumber],
+    ["District", "Tinsukia"],
+    [],
+    ["SN", "Stage", "Type", "Checkpoint", "Status", "Date", "Remarks"]
+  ];
+  CHECKS.forEach((c, i) => {
+    const r = records[i] || {};
+    rows.push([c.sn, c.stage, c.type, c.checkpoint, r.status || "", r.date || "", r.remark || ""]);
+  });
+  downloadCsv(rows, activeProject.packageNumber + "_inspection.csv");
+};
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function escAttr(s) {
+  return esc(s);
+}
+</script></body></html>
